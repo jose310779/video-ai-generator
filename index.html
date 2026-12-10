@@ -120,22 +120,9 @@
             if (statusData.stage === 'complete' && statusData.video_url) {
               clearInterval(interval);
               currentVideoUrl = statusData.video_url;
-              // Download video as blob to avoid CORS issues
-              try {
-                const videoRes = await fetch(currentVideoUrl, { mode: 'no-cors' });
-                if (videoRes.ok || videoRes.type === 'basic') {
-                  const blob = await videoRes.blob();
-                  const blobUrl = URL.createObjectURL(blob);
-                  document.getElementById('videoPlayer').src = blobUrl;
-                } else {
-                  // Fallback: try direct assignment
-                  document.getElementById('videoPlayer').src = currentVideoUrl;
-                }
-              } catch (e) {
-                // Fallback: try direct assignment if fetch fails
-                console.log('Fetch failed, trying direct src:', e);
-                document.getElementById('videoPlayer').src = currentVideoUrl;
-              }
+              const videoPlayer = document.getElementById('videoPlayer');
+              videoPlayer.crossOrigin = 'anonymous';
+              videoPlayer.src = currentVideoUrl;
               document.getElementById('statusSection').classList.add('hidden');
               document.getElementById('videoSection').classList.remove('hidden');
               document.getElementById('generateBtn').disabled = false;
