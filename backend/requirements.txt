@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+python-multipart
+pydantic
+pydantic-settings
+pillow>=11.0.0
+torch
+torchvision
+transformers
+diffusers
+imageio
+imageio-ffmpeg
+numpy
+opencv-python
+aiofiles
+python-dotenv

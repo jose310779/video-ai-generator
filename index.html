@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎬 Mi App de Videos</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #0066FF 0%, #00D4FF 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { text-align: center; color: white; margin-bottom: 40px; padding-top: 20px; }
+    header h1 { font-size: 3em; margin-bottom: 10px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+    header p { font-size: 1.3em; opacity: 0.9; }
+    .section { background: white; border-radius: 20px; padding: 30px; margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0, 102, 255, 0.2); }
+    .section h2 { color: #0066FF; margin-bottom: 20px; font-size: 1.5em; }
+    .form-group { margin-bottom: 20px; }
+    label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+    textarea, select, input { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1em; font-family: inherit; }
+    textarea:focus, select:focus, input:focus { outline: none; border-color: #0066FF; box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.1); }
+    .btn { padding: 12px 24px; border: none; border-radius: 10px; font-size: 1em; font-weight: 600; cursor: pointer; transition: all 0.3s; width: 100%; }
+    .btn-primary { background: linear-gradient(135deg, #0066FF, #00D4FF); color: white; }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0, 102, 255, 0.4); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #f0f0f0; color: #333; margin-top: 10px; }
+    .btn-secondary:hover { background: #e0e0e0; }
+    .progress-bar { width: 100%; height: 8px; background: #e0e0e0; border-radius: 10px; overflow: hidden; margin-bottom: 15px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #0066FF, #00D4FF); width: 0%; transition: width 0.3s; }
+    .status-text { color: #0066FF; font-weight: 600; text-align: center; }
+    .error-msg { background: #FFE0E0; color: #D32F2F; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+    .video-player { width: 100%; max-height: 500px; border-radius: 15px; background: #000; margin-bottom: 20px; }
+    .hidden { display: none; }
+    footer { text-align: center; color: white; margin-top: 40px; padding-bottom: 20px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎬 Mi App de Videos</h1>
+    <p>Crea videos con IA</p>
+  </header>
+  <main class="container">
+    <div>
+      <div class="section" id="formSection">
+        <form onsubmit="generateVideo(event)">
+          <div id="errorAlert" class="error-msg hidden"></div>
+          <div class="form-group">
+            <label>¿Qué video quieres generar?</label>
+            <textarea id="prompt" placeholder="Ej: Un gato jugando en la nieve" rows="3" required></textarea>
+          </div>
+          <div class="form-group">
+            <label>¿Qué quieres evitar? (opcional)</label>
+            <textarea id="negativePrompt" placeholder="Ej: feo, borroso" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" id="generateBtn">🚀 Generar Ahora</button>
+        </form>
+      </div>
+      <div class="section hidden" id="statusSection">
+        <div class="progress-bar">
+          <div class="progress-fill"></div>
+        </div>
+        <p class="status-text" id="statusText">🔄 Generando video...</p>
+      </div>
+      <div class="section hidden" id="videoSection">
+        <h2>✅ ¡Video Generado!</h2>
+        <video id="videoPlayer" class="video-player" controls></video>
+        <div>
+          <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar Video</button>
+          <button class="btn btn-secondary" onclick="generateAnother()">📝 Generar otro</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>
+    🤖 Powered by Replicate AI | 💬 Completely Free | 🔒 Open Source
+  </footer>
+  <script>
+    let currentTaskId = null;
+    let currentVideoUrl = null;
+    let currentPrompt = null;
+
+    function showError(message) {
+      const alertEl = document.getElementById('errorAlert');
+      alertEl.textContent = '❌ ' + message;
+      alertEl.classList.remove('hidden');
+      setTimeout(() => alertEl.classList.add('hidden'), 5000);
+    }
+
+    async function generateVideo(e) {
+      e.preventDefault();
+      const prompt = document.getElementById('prompt').value;
+      const negativePrompt = document.getElementById('negativePrompt').value;
+
+      if (!prompt || prompt.length < 5) {
+        showError('El prompt debe tener al menos 5 caracteres');
+        return;
+      }
+
+      document.getElementById('errorAlert').classList.add('hidden');
+      document.getElementById('generateBtn').disabled = true;
+      document.getElementById('formSection').classList.add('hidden');
+      document.getElementById('statusSection').classList.remove('hidden');
+      document.getElementById('videoSection').classList.add('hidden');
+      currentPrompt = prompt;
+
+      try {
+        const formData = new FormData();
+        formData.append('prompt', prompt);
+        formData.append('negative_prompt', negativePrompt);
+        const res = await fetch('/api/generate-video', { method: 'POST', body: formData });
+        const data = await res.json();
+
+        if (!data.task_id) {
+          throw new Error('No se recibió ID de tarea');
+        }
+
+        currentTaskId = data.task_id;
+        const interval = setInterval(async () => {
+          try {
+            const statusRes = await fetch(`/api/status/${currentTaskId}`);
+            const statusData = await statusRes.json();
+            if (statusData.stage === 'complete' && statusData.video_url) {
+              clearInterval(interval);
+              currentVideoUrl = statusData.video_url;
+              document.getElementById('videoPlayer').src = currentVideoUrl;
+              document.getElementById('statusSection').classList.add('hidden');
+              document.getElementById('videoSection').classList.remove('hidden');
+              document.getElementById('generateBtn').disabled = false;
+            } else if (statusData.stage === 'error') {
+              clearInterval(interval);
+              showError(statusData.error || 'Error desconocido generando el video');
+              document.getElementById('statusSection').classList.add('hidden');
+              document.getElementById('formSection').classList.remove('hidden');
+              document.getElementById('generateBtn').disabled = false;
+            } else {
+              const progress = statusData.progress || 50;
+              document.querySelector('.progress-fill').style.width = progress + '%';
+              document.getElementById('statusText').textContent = '🔄 Generando video... ' + progress + '%';
+            }
+          } catch (err) {
+            console.error(err);
+            showError('Error verificando estado');
+          }
+        }, 2000);
+      } catch (error) {
+        showError(error.message || 'Error generando el video');
+        document.getElementById('statusSection').classList.add('hidden');
+        document.getElementById('formSection').classList.remove('hidden');
+        document.getElementById('generateBtn').disabled = false;
+      }
+    }
+
+    function downloadVideo() {
+      if (currentVideoUrl) {
+        const a = document.createElement('a');
+        a.href = currentVideoUrl;
+        a.download = currentPrompt.substring(0, 20).replace(/\s/g, '_') + '.mp4';
+        a.click();
+      }
+    }
+
+    function generateAnother() {
+      document.getElementById('formSection').classList.remove('hidden');
+      document.getElementById('videoSection').classList.add('hidden');
+      document.getElementById('prompt').value = '';
+      document.getElementById('negativePrompt').value = '';
+      document.getElementById('statusText').textContent = '🔄 Generando video...';
+      document.querySelector('.progress-fill').style.width = '0%';
+    }
+  </script>
+</body>
+</html>

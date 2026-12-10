@@ -1,0 +1,26 @@
+name: Deploy to Hugging Face Spaces
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Push to Hugging Face Spaces
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      run: |
+        git config --global user.email "ci@example.com"
+        git config --global user.name "CI Bot"
+
+        # Add HF remote
+        git remote add hf https://huggingface.co/spaces/YOUR_USERNAME/video-ai-generator
+
+        # Push to HF (requires HF_TOKEN)
+        git push https://oauth2:$HF_TOKEN@huggingface.co/spaces/YOUR_USERNAME/video-ai-generator main
