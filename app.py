@@ -1,9 +1,10 @@
 import os
 import replicate
 from fastapi import FastAPI, Form
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 import uuid
+import httpx
 
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -86,13 +87,33 @@ async def generate_video(
 async def get_status(task_id: str):
     if task_id not in task_states:
         return {"status": "not_found"}
-    
-    return task_states[task_id]
+
+    state = dict(task_states[task_id])
+    # Si hay video_url, devolver la URL del proxy en lugar de la URL original
+    if "video_url" in state and state.get("stage") == "complete":
+        state["video_url"] = f"/api/stream/{task_id}"
+
+    return state
 
 @app.get("/api/video/{task_id}")
 async def get_video(task_id: str):
     if task_id in task_states and "video_url" in task_states[task_id]:
         video_url = task_states[task_id]["video_url"]
-        return JSONResponse({"video_url": video_url})
-    
+        return JSONResponse({"video_url": f"/api/stream/{task_id}"})
+
     return JSONResponse({"error": "Video not found"}, status_code=404)
+
+@app.get("/api/stream/{task_id}")
+async def stream_video(task_id: str):
+    if task_id not in task_states or "video_url" not in task_states[task_id]:
+        return JSONResponse({"error": "Video not found"}, status_code=404)
+
+    video_url = task_states[task_id]["video_url"]
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(video_url)
+        return StreamingResponse(
+            iter([response.content]),
+            media_type="video/mp4",
+            headers={"Content-Disposition": "inline"}
+        )
