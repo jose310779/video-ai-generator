@@ -1,12 +1,12 @@
 import os
 import requests
 from fastapi import FastAPI, Form
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 import uuid
 import asyncio
 import tempfile
-import shutil
 from pathlib import Path
 
 app = FastAPI()
@@ -17,9 +17,17 @@ TEMP_VIDEO_DIR = tempfile.mkdtemp()
 
 task_states = {}
 
-@app.get("/")
-async def root():
-    return FileResponse("index.html")
+# Servir archivos estáticos
+static_path = Path(__file__).parent
+if (static_path / "index.html").exists():
+    @app.get("/")
+    async def root():
+        return FileResponse(static_path / "index.html")
+else:
+    # Fallback si no encuentra index.html
+    @app.get("/")
+    async def root():
+        return {"status": "App running. index.html not found in static path"}
 
 @app.get("/health")
 async def health():
