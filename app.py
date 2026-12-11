@@ -17,17 +17,18 @@ TEMP_VIDEO_DIR = tempfile.mkdtemp()
 
 task_states = {}
 
-# Servir archivos estáticos
-static_path = Path(__file__).parent
-if (static_path / "index.html").exists():
-    @app.get("/")
-    async def root():
-        return FileResponse(static_path / "index.html")
-else:
-    # Fallback si no encuentra index.html
-    @app.get("/")
-    async def root():
-        return {"status": "App running. index.html not found in static path"}
+# Cargar index.html
+try:
+    with open("index.html", "r", encoding="utf-8") as f:
+        INDEX_HTML = f.read()
+except:
+    # Fallback
+    INDEX_HTML = "<h1>App running</h1><p>index.html not found</p>"
+
+@app.get("/")
+async def root():
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(INDEX_HTML)
 
 @app.get("/health")
 async def health():
