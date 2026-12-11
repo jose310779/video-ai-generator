@@ -1,24 +1,23 @@
 import os
 import replicate
-import requests
 from fastapi import FastAPI, Form
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 import uuid
 import asyncio
 import tempfile
 from pathlib import Path
+import requests
 
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN", "")
 client = replicate.Client(api_token=REPLICATE_API_TOKEN)
-TEMP_VIDEO_DIR = tempfile.mkdtemp()
+TEMP_IMAGE_DIR = tempfile.mkdtemp()
 
 task_states = {}
 
-# Cargar index.html
 try:
     with open("index.html", "r", encoding="utf-8") as f:
         INDEX_HTML = f.read()
@@ -34,14 +33,14 @@ async def root():
 async def health():
     return {"status": "ok"}
 
-async def generate_video_replicate(task_id: str, prompt: str, style: str):
-    """Generate video using Replicate and download to server"""
+async def generate_image_replicate(task_id: str, prompt: str, style: str):
+    """Generate image using Replicate"""
     style_prompts = {
         "realistic": "",
         "anime": ", anime style, vibrant colors",
         "3d": ", 3D rendered, digital art",
         "cyberpunk": ", cyberpunk style, neon lights, futuristic",
-        "cinematic": ", cinematic lighting, professional shot",
+        "cinematic": ", professional photography, cinematic lighting",
         "nature": ", natural environment, wildlife, outdoor scenery",
         "fantasy": ", fantasy style, magical, mystical, epic",
         "horror": ", dark atmosphere, horror style, creepy",
@@ -53,24 +52,29 @@ async def generate_video_replicate(task_id: str, prompt: str, style: str):
 
     try:
         output = client.run(
-            "wavelet-ai/fast-text-to-video",
-            input={"prompt": final_prompt}
+            "stability-ai/sdxl",
+            input={
+                "prompt": final_prompt,
+                "num_outputs": 1,
+                "width": 768,
+                "height": 768
+            }
         )
 
-        video_url = output if isinstance(output, str) else (output[0] if isinstance(output, list) else str(output))
+        image_url = output[0] if isinstance(output, list) and len(output) > 0 else str(output)
 
-        # IMPORTANTE: Descargar el video en el servidor
-        response = requests.get(video_url, timeout=30)
+        # Descargar imagen en el servidor
+        response = requests.get(image_url, timeout=30)
 
         if response.status_code == 200:
-            video_path = Path(TEMP_VIDEO_DIR) / f"{task_id}.mp4"
-            with open(video_path, 'wb') as f:
+            image_path = Path(TEMP_IMAGE_DIR) / f"{task_id}.jpg"
+            with open(image_path, 'wb') as f:
                 f.write(response.content)
 
             task_states[task_id] = {
                 "stage": "complete",
                 "progress": 100,
-                "video_path": str(video_path),
+                "image_path": str(image_path),
                 "prompt": prompt,
                 "style": style,
                 "timestamp": __import__("datetime").datetime.now().isoformat()
@@ -79,9 +83,9 @@ async def generate_video_replicate(task_id: str, prompt: str, style: str):
             raise Exception(f"Download failed: {response.status_code}")
 
     except Exception as e:
-        error_msg = "Error generando video"
+        error_msg = "Error generando imagen"
         if "timeout" in str(e).lower():
-            error_msg = "El video tardó demasiado. Intenta con un prompt más corto."
+            error_msg = "La imagen tardó demasiado. Intenta con un prompt más corto."
         elif "rate" in str(e).lower():
             error_msg = "Límite de velocidad alcanzado. Intenta en unos segundos."
         elif "token" in str(e).lower():
@@ -115,8 +119,7 @@ async def generate_video(
         "style": style
     }
 
-    # Generar video en background
-    asyncio.create_task(generate_video_replicate(task_id, prompt, style))
+    asyncio.create_task(generate_image_replicate(task_id, prompt, style))
 
     return {"task_id": task_id, "status": "generating"}
 
@@ -126,7 +129,7 @@ async def get_status(task_id: str):
         return {"status": "not_found"}
 
     state = dict(task_states[task_id])
-    state.pop("video_path", None)
+    state.pop("image_path", None)
     if state.get("stage") == "complete":
         state["video_url"] = f"/api/stream/{task_id}"
 
@@ -137,25 +140,25 @@ async def get_video(task_id: str):
     if task_id in task_states and task_states[task_id].get("stage") == "complete":
         return JSONResponse({"video_url": f"/api/stream/{task_id}"})
 
-    return JSONResponse({"error": "Video not found"}, status_code=404)
+    return JSONResponse({"error": "Image not found"}, status_code=404)
 
 @app.get("/api/stream/{task_id}")
 async def stream_video(task_id: str):
     if task_id not in task_states:
-        return JSONResponse({"error": "Video not found"}, status_code=404)
+        return JSONResponse({"error": "Image not found"}, status_code=404)
 
     state = task_states[task_id]
 
-    if state.get("stage") != "complete" or "video_path" not in state:
-        return JSONResponse({"error": "Video not ready"}, status_code=404)
+    if state.get("stage") != "complete" or "image_path" not in state:
+        return JSONResponse({"error": "Image not ready"}, status_code=404)
 
-    video_path = state["video_path"]
+    image_path = state["image_path"]
 
-    if not Path(video_path).exists():
-        return JSONResponse({"error": "Video file not found"}, status_code=404)
+    if not Path(image_path).exists():
+        return JSONResponse({"error": "Image file not found"}, status_code=404)
 
     return FileResponse(
-        video_path,
-        media_type="video/mp4",
+        image_path,
+        media_type="image/jpeg",
         headers={"Content-Disposition": "inline"}
     )
