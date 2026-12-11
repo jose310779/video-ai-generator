@@ -1,9 +1,9 @@
 import os
+import replicate
 import requests
 from fastapi import FastAPI, Form
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 import uuid
 import asyncio
 import tempfile
@@ -12,7 +12,8 @@ from pathlib import Path
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-HF_API_TOKEN = os.getenv("HF_API_TOKEN", "")
+REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN", "")
+client = replicate.Client(api_token=REPLICATE_API_TOKEN)
 TEMP_VIDEO_DIR = tempfile.mkdtemp()
 
 task_states = {}
@@ -22,8 +23,7 @@ try:
     with open("index.html", "r", encoding="utf-8") as f:
         INDEX_HTML = f.read()
 except:
-    # Fallback
-    INDEX_HTML = "<h1>App running</h1><p>index.html not found</p>"
+    INDEX_HTML = "<h1>App running</h1>"
 
 @app.get("/")
 async def root():
@@ -34,8 +34,8 @@ async def root():
 async def health():
     return {"status": "ok"}
 
-async def generate_video_hf(task_id: str, prompt: str, style: str):
-    """Generate video using Hugging Face API"""
+async def generate_video_replicate(task_id: str, prompt: str, style: str):
+    """Generate video using Replicate and download to server"""
     style_prompts = {
         "realistic": "",
         "anime": ", anime style, vibrant colors",
@@ -52,23 +52,20 @@ async def generate_video_hf(task_id: str, prompt: str, style: str):
     final_prompt = prompt + style_prompts.get(style, "")
 
     try:
-        # Usar Hugging Face Inference API con modelo ZeroScope
-        url = "https://api-inference.huggingface.co/models/cerspense/zeroscope_v2_576w"
-        headers = {}
-        if HF_API_TOKEN:
-            headers["Authorization"] = f"Bearer {HF_API_TOKEN}"
+        output = client.run(
+            "wavelet-ai/fast-text-to-video",
+            input={"prompt": final_prompt}
+        )
 
-        payload = {"inputs": final_prompt}
+        video_url = output if isinstance(output, str) else (output[0] if isinstance(output, list) else str(output))
 
-        response = requests.post(url, headers=headers, json=payload, timeout=120)
+        # IMPORTANTE: Descargar el video en el servidor
+        response = requests.get(video_url, timeout=30)
 
         if response.status_code == 200:
-            # Guardar video temporalmente
-            video_data = response.content
             video_path = Path(TEMP_VIDEO_DIR) / f"{task_id}.mp4"
-
             with open(video_path, 'wb') as f:
-                f.write(video_data)
+                f.write(response.content)
 
             task_states[task_id] = {
                 "stage": "complete",
@@ -79,7 +76,7 @@ async def generate_video_hf(task_id: str, prompt: str, style: str):
                 "timestamp": __import__("datetime").datetime.now().isoformat()
             }
         else:
-            raise Exception(f"HF API error: {response.status_code}")
+            raise Exception(f"Download failed: {response.status_code}")
 
     except Exception as e:
         error_msg = "Error generando video"
@@ -87,6 +84,8 @@ async def generate_video_hf(task_id: str, prompt: str, style: str):
             error_msg = "El video tardó demasiado. Intenta con un prompt más corto."
         elif "rate" in str(e).lower():
             error_msg = "Límite de velocidad alcanzado. Intenta en unos segundos."
+        elif "token" in str(e).lower():
+            error_msg = "Error de autenticación de API"
 
         task_states[task_id] = {
             "stage": "error",
@@ -117,7 +116,7 @@ async def generate_video(
     }
 
     # Generar video en background
-    asyncio.create_task(generate_video_hf(task_id, prompt, style))
+    asyncio.create_task(generate_video_replicate(task_id, prompt, style))
 
     return {"task_id": task_id, "status": "generating"}
 
@@ -127,9 +126,7 @@ async def get_status(task_id: str):
         return {"status": "not_found"}
 
     state = dict(task_states[task_id])
-    # Limpiar campos internos
     state.pop("video_path", None)
-    # Devolver URL del stream si está completo
     if state.get("stage") == "complete":
         state["video_url"] = f"/api/stream/{task_id}"
 
