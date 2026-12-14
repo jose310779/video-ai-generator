@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: video-ai-generator
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: REPLICATE_API_TOKEN
+        sync: false
