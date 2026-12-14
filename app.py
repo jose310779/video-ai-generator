@@ -34,43 +34,43 @@ async def health():
     return {"status": "ok"}
 
 async def generate_image_replicate(task_id: str, prompt: str, style: str):
-    """Generate image using Replicate FLUX and download to server"""
+    """Generate video using Replicate and download to server"""
     style_prompts = {
-        "realistic": ", ultra realistic, high quality, 4k",
-        "anime": ", anime style, vibrant colors, manga",
-        "3d": ", 3D rendered, digital art, CGI",
-        "cyberpunk": ", cyberpunk style, neon lights, futuristic, sci-fi",
-        "cinematic": ", professional photography, cinematic lighting, Hollywood style",
-        "nature": ", natural environment, wildlife, outdoor scenery, landscape",
-        "fantasy": ", fantasy style, magical, mystical, epic, dragon",
-        "horror": ", dark atmosphere, horror style, creepy, spooky",
-        "retro": ", retro 80s style, vintage, nostalgia, vaporwave",
-        "abstract": ", abstract art, colorful, modern, geometric patterns"
+        "realistic": ", realistic, 4k, high quality",
+        "anime": ", anime style, vibrant colors",
+        "3d": ", 3D rendered, digital art",
+        "cyberpunk": ", cyberpunk style, neon, futuristic",
+        "cinematic": ", cinematic, professional shot",
+        "nature": ", natural landscape, outdoor",
+        "fantasy": ", fantasy style, magical",
+        "horror": ", dark, horror style",
+        "retro": ", retro 80s style, vintage",
+        "abstract": ", abstract, colorful, modern"
     }
 
     final_prompt = prompt + style_prompts.get(style, "")
 
     try:
-        # Usar FLUX-schnell para generar imagen rápido
+        # Usar texto-to-video modelo estable
         output = client.run(
-            "black-forest-labs/flux-schnell",
-            input={"prompt": final_prompt, "num_outputs": 1}
+            "lucataco/text-to-video-ms-1.0",
+            input={"prompt": final_prompt}
         )
 
-        image_url = output[0] if isinstance(output, list) else str(output)
+        video_url = output if isinstance(output, str) else output[0]
 
-        # Descargar imagen en el servidor
-        response = requests.get(image_url, timeout=30)
+        # Descargar video en el servidor
+        response = requests.get(video_url, timeout=120)
 
         if response.status_code == 200:
-            image_path = Path(TEMP_IMAGE_DIR) / f"{task_id}.jpg"
-            with open(image_path, 'wb') as f:
+            video_path = Path(TEMP_IMAGE_DIR) / f"{task_id}.mp4"
+            with open(video_path, 'wb') as f:
                 f.write(response.content)
 
             task_states[task_id] = {
                 "stage": "complete",
                 "progress": 100,
-                "image_path": str(image_path),
+                "image_path": str(video_path),
                 "prompt": prompt,
                 "style": style,
                 "timestamp": __import__("datetime").datetime.now().isoformat()
@@ -79,9 +79,9 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
             raise Exception(f"Download failed: {response.status_code}")
 
     except Exception as e:
-        error_msg = "Error generando imagen"
+        error_msg = "Error generando video"
         if "timeout" in str(e).lower():
-            error_msg = "La imagen tardó demasiado."
+            error_msg = "El video tardó demasiado. Intenta con un prompt más corto."
         elif "rate" in str(e).lower():
             error_msg = "Límite de velocidad. Intenta en unos segundos."
 
@@ -134,25 +134,25 @@ async def get_video(task_id: str):
     if task_id in task_states and task_states[task_id].get("stage") == "complete":
         return JSONResponse({"video_url": f"/api/stream/{task_id}"})
 
-    return JSONResponse({"error": "Image not found"}, status_code=404)
+    return JSONResponse({"error": "Video not found"}, status_code=404)
 
 @app.get("/api/stream/{task_id}")
 async def stream_video(task_id: str):
     if task_id not in task_states:
-        return JSONResponse({"error": "Image not found"}, status_code=404)
+        return JSONResponse({"error": "Video not found"}, status_code=404)
 
     state = task_states[task_id]
 
     if state.get("stage") != "complete" or "image_path" not in state:
-        return JSONResponse({"error": "Image not ready"}, status_code=404)
+        return JSONResponse({"error": "Video not ready"}, status_code=404)
 
-    image_path = state["image_path"]
+    video_path = state["image_path"]
 
-    if not Path(image_path).exists():
-        return JSONResponse({"error": "Image file not found"}, status_code=404)
+    if not Path(video_path).exists():
+        return JSONResponse({"error": "Video file not found"}, status_code=404)
 
     return FileResponse(
-        image_path,
-        media_type="image/jpeg",
+        video_path,
+        media_type="video/mp4",
         headers={"Content-Disposition": "inline"}
     )
