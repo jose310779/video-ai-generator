@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🎨 Mi App de Imágenes</title>
+  <title>🎬 Mi App de Videos</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #0066FF 0%, #00D4FF 100%); min-height: 100vh; padding: 20px; }
@@ -34,8 +34,8 @@
 </head>
 <body>
   <header>
-    <h1>🎨 Mi App de Imágenes</h1>
-    <p>Crea imágenes con IA</p>
+    <h1>🎬 Mi App de Videos</h1>
+    <p>Crea videos con IA</p>
   </header>
   <main class="container">
     <div>
@@ -43,7 +43,7 @@
         <form onsubmit="generateVideo(event)">
           <div id="errorAlert" class="error-msg hidden"></div>
           <div class="form-group">
-            <label>¿Qué imagen quieres generar?</label>
+            <label>¿Qué video quieres generar?</label>
             <textarea id="prompt" placeholder="Ej: Un gato jugando en la nieve" rows="3" required></textarea>
           </div>
           <div class="form-group">
@@ -57,14 +57,14 @@
         <div class="progress-bar">
           <div class="progress-fill"></div>
         </div>
-        <p class="status-text" id="statusText">🔄 Generando imagen...</p>
+        <p class="status-text" id="statusText">🔄 Generando video...</p>
       </div>
       <div class="section hidden" id="videoSection">
-        <h2>✅ ¡Imagen Generada!</h2>
-        <img id="videoPlayer" class="video-player" alt="Generated image" style="max-width: 100%; border-radius: 15px;">
+        <h2>✅ ¡Video Generado!</h2>
+        <video id="videoPlayer" class="video-player" controls></video>
         <div>
-          <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar Imagen</button>
-          <button class="btn btn-secondary" onclick="generateAnother()">📝 Generar otra</button>
+          <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar Video</button>
+          <button class="btn btn-secondary" onclick="generateAnother()">📝 Generar otro</button>
         </div>
       </div>
     </div>
@@ -89,8 +89,8 @@
       const prompt = document.getElementById('prompt').value;
       const negativePrompt = document.getElementById('negativePrompt').value;
 
-      if (!prompt || prompt.length < 3) {
-        showError('El prompt debe tener al menos 3 caracteres');
+      if (!prompt || prompt.length < 5) {
+        showError('El prompt debe tener al menos 5 caracteres');
         return;
       }
 
@@ -128,14 +128,14 @@
               document.getElementById('generateBtn').disabled = false;
             } else if (statusData.stage === 'error') {
               clearInterval(interval);
-              showError(statusData.error || 'Error desconocido generando la imagen');
+              showError(statusData.error || 'Error desconocido generando el video');
               document.getElementById('statusSection').classList.add('hidden');
               document.getElementById('formSection').classList.remove('hidden');
               document.getElementById('generateBtn').disabled = false;
             } else {
               const progress = statusData.progress || 50;
               document.querySelector('.progress-fill').style.width = progress + '%';
-              document.getElementById('statusText').textContent = '🔄 Generando imagen... ' + progress + '%';
+              document.getElementById('statusText').textContent = '🔄 Generando video... ' + progress + '%';
             }
           } catch (err) {
             console.error(err);
@@ -143,7 +143,7 @@
           }
         }, 2000);
       } catch (error) {
-        showError(error.message || 'Error generando la imagen');
+        showError(error.message || 'Error generando el video');
         document.getElementById('statusSection').classList.add('hidden');
         document.getElementById('formSection').classList.remove('hidden');
         document.getElementById('generateBtn').disabled = false;
@@ -154,7 +154,7 @@
       if (currentVideoUrl) {
         const a = document.createElement('a');
         a.href = currentVideoUrl;
-        a.download = currentPrompt.substring(0, 20).replace(/\s/g, '_') + '.jpg';
+        a.download = currentPrompt.substring(0, 20).replace(/\s/g, '_') + '.mp4';
         a.click();
       }
     }
@@ -164,7 +164,7 @@
       document.getElementById('videoSection').classList.add('hidden');
       document.getElementById('prompt').value = '';
       document.getElementById('negativePrompt').value = '';
-      document.getElementById('statusText').textContent = '🔄 Generando imagen...';
+      document.getElementById('statusText').textContent = '🔄 Generando video...';
       document.querySelector('.progress-fill').style.width = '0%';
     }
   </script>
