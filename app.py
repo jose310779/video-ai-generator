@@ -13,8 +13,10 @@ app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN", "")
-client = replicate.Client(api_token=REPLICATE_API_TOKEN)
 TEMP_IMAGE_DIR = tempfile.mkdtemp()
+
+def get_client():
+    return replicate.Client(api_token=REPLICATE_API_TOKEN)
 
 task_states = {}
 
@@ -52,6 +54,7 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
 
     try:
         # Usar texto-to-video modelo estable
+        client = get_client()
         output = client.run(
             "lucataco/text-to-video-ms-1.0",
             input={"prompt": final_prompt}
