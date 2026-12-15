@@ -60,10 +60,11 @@
         <p class="status-text" id="statusText">🔄 Generando video...</p>
       </div>
       <div class="section hidden" id="videoSection">
-        <h2>✅ ¡Video Generado!</h2>
-        <video id="videoPlayer" class="video-player" controls></video>
+        <h2>✅ ¡Contenido Generado!</h2>
+        <video id="videoPlayer" class="video-player hidden" controls></video>
+        <img id="imagePlayer" class="video-player hidden" style="object-fit: cover; width: 100%;" />
         <div>
-          <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar Video</button>
+          <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar</button>
           <button class="btn btn-secondary" onclick="generateAnother()">📝 Generar otro</button>
         </div>
       </div>
@@ -121,8 +122,22 @@
               clearInterval(interval);
               currentVideoUrl = statusData.video_url;
               const videoPlayer = document.getElementById('videoPlayer');
-              videoPlayer.crossOrigin = 'anonymous';
-              videoPlayer.src = currentVideoUrl;
+              const imagePlayer = document.getElementById('imagePlayer');
+
+              // Detectar si es imagen o video
+              const isImage = statusData.video_url.includes('.png') || statusData.video_url.includes('.jpg');
+
+              if (isImage) {
+                imagePlayer.src = currentVideoUrl;
+                imagePlayer.classList.remove('hidden');
+                videoPlayer.classList.add('hidden');
+              } else {
+                videoPlayer.crossOrigin = 'anonymous';
+                videoPlayer.src = currentVideoUrl;
+                videoPlayer.classList.remove('hidden');
+                imagePlayer.classList.add('hidden');
+              }
+
               document.getElementById('statusSection').classList.add('hidden');
               document.getElementById('videoSection').classList.remove('hidden');
               document.getElementById('generateBtn').disabled = false;
@@ -154,7 +169,9 @@
       if (currentVideoUrl) {
         const a = document.createElement('a');
         a.href = currentVideoUrl;
-        a.download = currentPrompt.substring(0, 20).replace(/\s/g, '_') + '.mp4';
+        const isImage = currentVideoUrl.includes('.png') || currentVideoUrl.includes('.jpg');
+        const ext = isImage ? '.png' : '.mp4';
+        a.download = currentPrompt.substring(0, 20).replace(/\s/g, '_') + ext;
         a.click();
       }
     }
