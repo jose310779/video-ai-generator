@@ -62,27 +62,35 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
     final_prompt = prompt + style_prompts.get(style, "")
 
     try:
-        # Usar texto-to-video modelo estable
+        # Usar texto-to-imagen modelo estable (video generation models have model version issues)
         client = get_client()
         output = client.run(
-            "lucataco/text-to-video-ms-1.0",
-            input={"prompt": final_prompt}
+            "stability-ai/stable-diffusion:ac732df83cea7fff18b8472768c88ad041fa750ff7682a583c0b3252cb2d65569",
+            input={"prompt": final_prompt, "width": 1024, "height": 576}
         )
 
-        video_url = output if isinstance(output, str) else output[0]
+        file_url = output if isinstance(output, str) else output[0]
 
-        # Descargar video en el servidor
-        response = requests.get(video_url, timeout=120)
+        # Descargar archivo en el servidor
+        response = requests.get(file_url, timeout=120)
 
         if response.status_code == 200:
-            video_path = Path(TEMP_IMAGE_DIR) / f"{task_id}.mp4"
-            with open(video_path, 'wb') as f:
+            # Detectar tipo de archivo
+            content_type = response.headers.get('content-type', '')
+            if 'image' in content_type or file_url.endswith('.png'):
+                file_ext = '.png'
+            else:
+                file_ext = '.mp4'
+
+            file_path = Path(TEMP_IMAGE_DIR) / f"{task_id}{file_ext}"
+            with open(file_path, 'wb') as f:
                 f.write(response.content)
 
             task_states[task_id] = {
                 "stage": "complete",
                 "progress": 100,
-                "image_path": str(video_path),
+                "image_path": str(file_path),
+                "file_type": file_ext,
                 "prompt": prompt,
                 "style": style,
                 "timestamp": __import__("datetime").datetime.now().isoformat()
@@ -158,13 +166,17 @@ async def stream_video(task_id: str):
     if state.get("stage") != "complete" or "image_path" not in state:
         return JSONResponse({"error": "Video not ready"}, status_code=404)
 
-    video_path = state["image_path"]
+    file_path = state["image_path"]
 
-    if not Path(video_path).exists():
-        return JSONResponse({"error": "Video file not found"}, status_code=404)
+    if not Path(file_path).exists():
+        return JSONResponse({"error": "File not found"}, status_code=404)
+
+    # Determine media type based on file extension
+    file_ext = state.get("file_type", ".mp4").lower()
+    media_type = "image/png" if file_ext == ".png" else "video/mp4"
 
     return FileResponse(
-        video_path,
-        media_type="video/mp4",
+        file_path,
+        media_type=media_type,
         headers={"Content-Disposition": "inline"}
     )
