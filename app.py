@@ -65,7 +65,7 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
         # Usar texto-to-imagen modelo estable (video generation models have model version issues)
         client = get_client()
         output = client.run(
-            "stability-ai/stable-diffusion:ac732df83cea7fff18b8472768c88ad041fa750ff7682a583c0b3252cb2d65569",
+            "stability-ai/stable-diffusion",
             input={"prompt": final_prompt, "width": 1024, "height": 576}
         )
 
