@@ -62,36 +62,89 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
     final_prompt = prompt + style_prompts.get(style, "")
 
     try:
-        # Create a placeholder PNG image (1x1 blue pixel for testing)
-        # In production, this would call Replicate with a proper model version
-        import io
-        from PIL import Image
+        import json
+        import time
 
-        # Generate a simple colored image based on the style
-        colors = {
-            "realistic": (100, 150, 200),
-            "anime": (255, 100, 200),
-            "3d": (150, 200, 150),
-            "cyberpunk": (0, 255, 255),
-            "cinematic": (200, 180, 100),
-            "nature": (100, 180, 100),
-            "fantasy": (200, 100, 255),
-            "horror": (50, 50, 50),
-            "retro": (200, 150, 100),
-            "abstract": (100, 100, 200)
+        # Style prompts for video generation
+        style_prompts = {
+            "realistic": "realistic, 4k, high quality, cinematic",
+            "anime": "anime style, vibrant colors, animated",
+            "3d": "3D rendered, digital art, smooth motion",
+            "cyberpunk": "cyberpunk style, neon, futuristic, digital",
+            "cinematic": "cinematic, professional shot, dramatic lighting",
+            "nature": "natural landscape, outdoor, beautiful scenery",
+            "fantasy": "fantasy style, magical, epic, fantasy world",
+            "horror": "dark, horror style, scary, eerie atmosphere",
+            "retro": "retro 80s style, vintage, nostalgic",
+            "abstract": "abstract, colorful, modern, artistic"
         }
 
-        color = colors.get(style, (100, 150, 200))
-        img = Image.new('RGB', (1024, 576), color)
-        img_bytes = io.BytesIO()
-        img.save(img_bytes, format='PNG')
-        response_content = img_bytes.getvalue()
-        file_ext = '.png'
+        style_suffix = style_prompts.get(style, "realistic, high quality")
+        final_prompt = f"{prompt}. {style_suffix}"
+
+        # Call Replicate API to generate video
+        # Using HunyuanVideo which is a text-to-video model
+        api_url = "https://api.replicate.com/v1/predictions"
+        headers = {
+            "Authorization": f"Token {REPLICATE_API_TOKEN}",
+            "Content-Type": "application/json"
+        }
+
+        # Submit video generation request
+        payload = {
+            "version": "885f2a74a8c934beb5f8e88edcd1f5a2b9b53301d7f62c8d2ee5af33ca2de5fd",  # HunyuanVideo
+            "input": {
+                "prompt": final_prompt,
+                "num_frames": 60,
+                "width": 1024,
+                "height": 576
+            }
+        }
+
+        response = requests.post(api_url, json=payload, headers=headers, timeout=30)
+        response.raise_for_status()
+        prediction = response.json()
+        prediction_id = prediction["id"]
+
+        # Poll for completion (max 2 minutes)
+        max_wait = 120
+        start_time = time.time()
+
+        while time.time() - start_time < max_wait:
+            status_response = requests.get(
+                f"https://api.replicate.com/v1/predictions/{prediction_id}",
+                headers=headers,
+                timeout=10
+            )
+            status_response.raise_for_status()
+            status_data = status_response.json()
+
+            if status_data["status"] == "succeeded":
+                video_url = status_data.get("output")
+                if video_url:
+                    if isinstance(video_url, list) and len(video_url) > 0:
+                        video_url = video_url[0]
+
+                    # Download video
+                    video_response = requests.get(video_url, timeout=120)
+                    video_response.raise_for_status()
+                    response_content = video_response.content
+                    file_ext = '.mp4'
+                    break
+                else:
+                    raise Exception("No video output received")
+            elif status_data["status"] == "failed":
+                error_msg = status_data.get("error", "Video generation failed")
+                raise Exception(f"Video generation failed: {error_msg}")
+
+            await asyncio.sleep(2)
+        else:
+            raise Exception("Video generation timed out")
 
         response = type('obj', (object,), {
             'status_code': 200,
             'content': response_content,
-            'headers': {'content-type': 'image/png'}
+            'headers': {'content-type': 'video/mp4'}
         })()
 
         if response.status_code == 200:
