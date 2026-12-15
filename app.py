@@ -35,6 +35,14 @@ async def root():
 async def health():
     return {"status": "ok"}
 
+@app.get("/debug/env")
+async def debug_env():
+    """Debug endpoint to check environment variables"""
+    return {
+        "REPLICATE_API_TOKEN": "***" if REPLICATE_API_TOKEN else "EMPTY",
+        "token_length": len(REPLICATE_API_TOKEN) if REPLICATE_API_TOKEN else 0
+    }
+
 async def generate_image_replicate(task_id: str, prompt: str, style: str):
     """Generate video using Replicate and download to server"""
     style_prompts = {
