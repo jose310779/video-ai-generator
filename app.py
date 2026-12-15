@@ -38,6 +38,7 @@ async def health():
 @app.get("/debug/env")
 async def debug_env():
     """Debug endpoint to check environment variables"""
+    # This endpoint helps verify Railway is passing env vars correctly
     return {
         "REPLICATE_API_TOKEN": "***" if REPLICATE_API_TOKEN else "EMPTY",
         "token_length": len(REPLICATE_API_TOKEN) if REPLICATE_API_TOKEN else 0
