@@ -184,7 +184,9 @@ async def get_status(task_id: str):
     state = dict(task_states[task_id])
     state.pop("image_path", None)
     if state.get("stage") == "complete":
-        state["video_url"] = f"/api/stream/{task_id}"
+        # Include file type extension in URL for proper detection
+        file_ext = state.get("file_type", ".png")
+        state["video_url"] = f"/api/stream/{task_id}{file_ext}"
 
     return state
 
@@ -195,12 +197,15 @@ async def get_video(task_id: str):
 
     return JSONResponse({"error": "Video not found"}, status_code=404)
 
-@app.get("/api/stream/{task_id}")
+@app.get("/api/stream/{task_id:path}")
 async def stream_video(task_id: str):
-    if task_id not in task_states:
+    # Extract base task_id without extension (e.g., "uuid" from "uuid.png")
+    base_task_id = str(task_id).rsplit('.', 1)[0]
+
+    if base_task_id not in task_states:
         return JSONResponse({"error": "Video not found"}, status_code=404)
 
-    state = task_states[task_id]
+    state = task_states[base_task_id]
 
     if state.get("stage") != "complete" or "image_path" not in state:
         return JSONResponse({"error": "Video not ready"}, status_code=404)
