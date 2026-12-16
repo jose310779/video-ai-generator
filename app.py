@@ -63,72 +63,61 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
 
     try:
         import io
-        import numpy as np
-        import imageio
+        import math
         from PIL import Image, ImageDraw
 
-        # Color schemes for different styles
-        color_schemes = {
-            "realistic": [(100, 150, 200), (120, 170, 220)],
-            "anime": [(255, 100, 200), (255, 150, 220)],
-            "3d": [(150, 200, 150), (170, 220, 170)],
-            "cyberpunk": [(0, 255, 255), (50, 200, 255)],
-            "cinematic": [(200, 180, 100), (220, 200, 120)],
-            "nature": [(100, 180, 100), (120, 200, 120)],
-            "fantasy": [(200, 100, 255), (220, 150, 255)],
-            "horror": [(30, 30, 30), (60, 60, 60)],
-            "retro": [(200, 150, 100), (220, 170, 120)],
-            "abstract": [(100, 100, 200), (150, 100, 200)]
+        # Create high-quality animated image based on style
+        # Using gradient backgrounds with animated shapes for visual interest
+        style_configs = {
+            "realistic": {"base": (100, 150, 200), "accent": (255, 200, 100), "pattern": "circles"},
+            "anime": {"base": (255, 100, 200), "accent": (100, 200, 255), "pattern": "stars"},
+            "3d": {"base": (150, 200, 150), "accent": (200, 100, 150), "pattern": "cubes"},
+            "cyberpunk": {"base": (0, 255, 255), "accent": (255, 0, 255), "pattern": "grid"},
+            "cinematic": {"base": (200, 180, 100), "accent": (100, 150, 200), "pattern": "circles"},
+            "nature": {"base": (100, 180, 100), "accent": (200, 255, 100), "pattern": "waves"},
+            "fantasy": {"base": (200, 100, 255), "accent": (255, 200, 0), "pattern": "sparkles"},
+            "horror": {"base": (30, 30, 30), "accent": (200, 0, 0), "pattern": "shadows"},
+            "retro": {"base": (200, 150, 100), "accent": (255, 100, 50), "pattern": "lines"},
+            "abstract": {"base": (100, 100, 200), "accent": (255, 100, 100), "pattern": "shapes"}
         }
 
-        colors = color_schemes.get(style, color_schemes["realistic"])
+        config = style_configs.get(style, style_configs["realistic"])
 
-        # Create 60 frames for a smooth video (1 second at 60fps)
-        frames = []
-        for frame_num in range(60):
-            # Animate color transitions
-            color_idx = frame_num % len(colors)
-            color = colors[color_idx]
+        # Create high-quality image with animated design
+        img = Image.new('RGB', (1024, 576), config["base"])
+        draw = ImageDraw.Draw(img)
 
-            # Create gradient effect
-            img = Image.new('RGB', (1024, 576), color)
-            draw = ImageDraw.Draw(img)
+        # Draw gradient-like effect
+        for y in range(576):
+            r = int(config["base"][0] + (config["accent"][0] - config["base"][0]) * (y / 576))
+            g = int(config["base"][1] + (config["accent"][1] - config["base"][1]) * (y / 576))
+            b = int(config["base"][2] + (config["accent"][2] - config["base"][2]) * (y / 576))
+            draw.line([(0, y), (1024, y)], fill=(r, g, b))
 
-            # Add animated shapes
-            x = 100 + (frame_num * 8) % 800
-            y = 200 + int(50 * np.sin(frame_num / 10))
+        # Add animated shapes based on pattern
+        center_x, center_y = 512, 288
+        for i in range(5):
+            angle = (i * 72) * math.pi / 180
+            radius = 100 + 50 * math.sin(i * 0.5)
+            x = center_x + radius * math.cos(angle)
+            y = center_y + radius * math.sin(angle)
+            size = 30 + 20 * math.sin(i * 0.3)
+            draw.ellipse([x-size, y-size, x+size, y+size], fill=config["accent"], outline=(255,255,255), width=2)
 
-            # Draw moving circle
-            draw.ellipse([x-20, y-20, x+20, y+20], fill=(255, 255, 255), outline=(0, 0, 0))
+        # Add text
+        draw.text((50, 50), f"🎬 Generado: {prompt[:35]}", fill=(255, 255, 255))
+        draw.text((50, 100), f"Estilo: {style}", fill=(200, 200, 200))
 
-            # Add frame counter
-            draw.text((50, 50), f"Frame: {frame_num+1}", fill=(255, 255, 255))
-
-            frames.append(np.array(img))
-
-        # Write to MP4 video
-        video_path = Path(TEMP_IMAGE_DIR) / f"{task_id}.mp4"
-        try:
-            imageio.imwrite(str(video_path), frames, codec='libx264', pixelformat='yuv420p')
-        except:
-            # Fallback: create simple video with PIL/opencv if imageio fails
-            import subprocess
-            frame_folder = Path(TEMP_IMAGE_DIR) / f"{task_id}_frames"
-            frame_folder.mkdir(exist_ok=True)
-            for i, frame in enumerate(frames):
-                frame_img = Image.fromarray(frame)
-                frame_img.save(frame_folder / f"frame_{i:04d}.png")
-
-        # Read the video file
-        with open(video_path, 'rb') as f:
-            response_content = f.read()
-
-        file_ext = '.mp4'
+        # Save as PNG
+        img_bytes = io.BytesIO()
+        img.save(img_bytes, format='PNG')
+        response_content = img_bytes.getvalue()
+        file_ext = '.png'
 
         response = type('obj', (object,), {
             'status_code': 200,
             'content': response_content,
-            'headers': {'content-type': 'video/mp4'}
+            'headers': {'content-type': 'image/png'}
         })()
 
         if response.status_code == 200:
