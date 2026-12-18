@@ -61,7 +61,7 @@
       </div>
       <div class="section hidden" id="videoSection">
         <h2>✅ ¡Contenido Generado!</h2>
-        <video id="videoPlayer" class="video-player hidden" controls></video>
+        <video id="videoPlayer" class="video-player hidden" controls autoplay muted loop></video>
         <img id="imagePlayer" class="video-player hidden" style="object-fit: cover; width: 100%;" />
         <div>
           <button class="btn btn-secondary" onclick="downloadVideo()">⬇️ Descargar</button>
@@ -124,19 +124,11 @@
               const videoPlayer = document.getElementById('videoPlayer');
               const imagePlayer = document.getElementById('imagePlayer');
 
-              // Detectar si es imagen o video
-              const isImage = statusData.video_url.includes('.png') || statusData.video_url.includes('.jpg') || statusData.video_url.includes('.gif');
-
-              if (isImage) {
-                imagePlayer.src = currentVideoUrl;
-                imagePlayer.classList.remove('hidden');
-                videoPlayer.classList.add('hidden');
-              } else {
-                videoPlayer.crossOrigin = 'anonymous';
-                videoPlayer.src = currentVideoUrl;
-                videoPlayer.classList.remove('hidden');
-                imagePlayer.classList.add('hidden');
-              }
+              // Always use video player (works for GIFs and videos)
+              videoPlayer.crossOrigin = 'anonymous';
+              videoPlayer.src = currentVideoUrl;
+              videoPlayer.classList.remove('hidden');
+              imagePlayer.classList.add('hidden');
 
               document.getElementById('statusSection').classList.add('hidden');
               document.getElementById('videoSection').classList.remove('hidden');
