@@ -83,64 +83,55 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
 
         config = style_configs.get(style, style_configs["realistic"])
 
-        # Create MP4 video with multiple frames
-        import cv2
-        import numpy as np
-
-        # Generate 60 frames for 2 seconds at 30fps
+        # Create animated GIF with multiple frames
         frames = []
-        width, height = 1024, 576
 
-        for frame_num in range(60):
-            # Create frame as numpy array
-            frame = np.zeros((height, width, 3), dtype=np.uint8)
+        # Generate 30 frames for smooth animation
+        for frame_num in range(30):
+            img = Image.new('RGB', (1024, 576), config["base"])
+            draw = ImageDraw.Draw(img)
 
             # Draw gradient-like effect
-            for y in range(height):
-                r = int(config["base"][0] + (config["accent"][0] - config["base"][0]) * (y / height))
-                g = int(config["base"][1] + (config["accent"][1] - config["base"][1]) * (y / height))
-                b = int(config["base"][2] + (config["accent"][2] - config["base"][2]) * (y / height))
-                frame[y, :] = [b, g, r]  # BGR format for OpenCV
+            for y in range(576):
+                r = int(config["base"][0] + (config["accent"][0] - config["base"][0]) * (y / 576))
+                g = int(config["base"][1] + (config["accent"][1] - config["base"][1]) * (y / 576))
+                b = int(config["base"][2] + (config["accent"][2] - config["base"][2]) * (y / 576))
+                draw.line([(0, y), (1024, y)], fill=(r, g, b))
 
-            # Add animated shapes with movement and rotation
-            center_x, center_y = width // 2, height // 2
+            # Add animated shapes with FASTER movement
+            center_x, center_y = 512, 288
             for i in range(5):
-                # Animate the shapes with rotation
-                angle = (i * 72 + frame_num * 6) * math.pi / 180
-                radius = 100 + 50 * math.sin(frame_num / 15 + i * 0.5)
-                x = int(center_x + radius * math.cos(angle))
-                y = int(center_y + radius * math.sin(angle))
-                size = int(30 + 20 * math.sin(frame_num / 10 + i * 0.3))
+                # Fast rotating animation
+                angle = (i * 72 + frame_num * 12) * math.pi / 180
+                radius = 120 + 60 * math.sin(frame_num / 3 + i * 0.5)
+                x = center_x + radius * math.cos(angle)
+                y = center_y + radius * math.sin(angle)
+                size = 40 + 30 * math.sin(frame_num / 2 + i * 0.3)
+                draw.ellipse([x-size, y-size, x+size, y+size], fill=config["accent"], outline=(255,255,255), width=3)
 
-                # Draw circle with glow effect
-                cv2.circle(frame, (x, y), size, (config["accent"][2], config["accent"][1], config["accent"][0]), -1)
-                cv2.circle(frame, (x, y), size + 2, (255, 255, 255), 2)
+            # Add text
+            draw.text((50, 50), f"Generado: {prompt[:30]}", fill=(255, 255, 255))
+            draw.text((50, 100), f"Estilo: {style}", fill=(200, 200, 200))
 
-            # Add text with better formatting
-            text = f"Generado: {prompt[:30]}"
-            cv2.putText(frame, text, (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
-            cv2.putText(frame, f"Estilo: {style}", (50, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (200, 200, 200), 2)
+            frames.append(img)
 
-            frames.append(frame)
+        # Save as animated GIF
+        gif_bytes = io.BytesIO()
+        frames[0].save(
+            gif_bytes,
+            format='GIF',
+            save_all=True,
+            append_images=frames[1:],
+            duration=50,  # 50ms per frame = faster animation
+            loop=0  # infinite loop
+        )
+        response_content = gif_bytes.getvalue()
+        file_ext = '.gif'
 
-        # Save as MP4 video
-        video_path = "/tmp/video_output.mp4"
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        out = cv2.VideoWriter(video_path, fourcc, 30.0, (width, height))
-
-        for frame in frames:
-            out.write(frame)
-        out.release()
-
-        # Read MP4 file
-        with open(video_path, 'rb') as f:
-            response_content = f.read()
-
-        file_ext = '.mp4'
         response = type('obj', (object,), {
             'status_code': 200,
             'content': response_content,
-            'headers': {'content-type': 'video/mp4'}
+            'headers': {'content-type': 'image/gif'}
         })()
 
         if response.status_code == 200:
