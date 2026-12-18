@@ -83,41 +83,55 @@ async def generate_image_replicate(task_id: str, prompt: str, style: str):
 
         config = style_configs.get(style, style_configs["realistic"])
 
-        # Create high-quality image with animated design
-        img = Image.new('RGB', (1024, 576), config["base"])
-        draw = ImageDraw.Draw(img)
+        # Create animated GIF with multiple frames
+        frames = []
 
-        # Draw gradient-like effect
-        for y in range(576):
-            r = int(config["base"][0] + (config["accent"][0] - config["base"][0]) * (y / 576))
-            g = int(config["base"][1] + (config["accent"][1] - config["base"][1]) * (y / 576))
-            b = int(config["base"][2] + (config["accent"][2] - config["base"][2]) * (y / 576))
-            draw.line([(0, y), (1024, y)], fill=(r, g, b))
+        # Generate 20 frames for smooth animation
+        for frame_num in range(20):
+            img = Image.new('RGB', (1024, 576), config["base"])
+            draw = ImageDraw.Draw(img)
 
-        # Add animated shapes based on pattern
-        center_x, center_y = 512, 288
-        for i in range(5):
-            angle = (i * 72) * math.pi / 180
-            radius = 100 + 50 * math.sin(i * 0.5)
-            x = center_x + radius * math.cos(angle)
-            y = center_y + radius * math.sin(angle)
-            size = 30 + 20 * math.sin(i * 0.3)
-            draw.ellipse([x-size, y-size, x+size, y+size], fill=config["accent"], outline=(255,255,255), width=2)
+            # Draw gradient-like effect
+            for y in range(576):
+                r = int(config["base"][0] + (config["accent"][0] - config["base"][0]) * (y / 576))
+                g = int(config["base"][1] + (config["accent"][1] - config["base"][1]) * (y / 576))
+                b = int(config["base"][2] + (config["accent"][2] - config["base"][2]) * (y / 576))
+                draw.line([(0, y), (1024, y)], fill=(r, g, b))
 
-        # Add text
-        draw.text((50, 50), f"🎬 Generado: {prompt[:35]}", fill=(255, 255, 255))
-        draw.text((50, 100), f"Estilo: {style}", fill=(200, 200, 200))
+            # Add animated shapes with movement
+            center_x, center_y = 512, 288
+            for i in range(5):
+                # Animate the shapes
+                angle = (i * 72 + frame_num * 18) * math.pi / 180
+                radius = 100 + 50 * math.sin(frame_num / 5 + i * 0.5)
+                x = center_x + radius * math.cos(angle)
+                y = center_y + radius * math.sin(angle)
+                size = 30 + 20 * math.sin(frame_num / 3 + i * 0.3)
+                draw.ellipse([x-size, y-size, x+size, y+size], fill=config["accent"], outline=(255,255,255), width=2)
 
-        # Save as PNG
-        img_bytes = io.BytesIO()
-        img.save(img_bytes, format='PNG')
-        response_content = img_bytes.getvalue()
-        file_ext = '.png'
+            # Add text
+            draw.text((50, 50), f"🎬 Generado: {prompt[:35]}", fill=(255, 255, 255))
+            draw.text((50, 100), f"Estilo: {style}", fill=(200, 200, 200))
+
+            frames.append(img)
+
+        # Save as animated GIF
+        gif_bytes = io.BytesIO()
+        frames[0].save(
+            gif_bytes,
+            format='GIF',
+            save_all=True,
+            append_images=frames[1:],
+            duration=100,  # 100ms per frame = smooth animation
+            loop=0  # infinite loop
+        )
+        response_content = gif_bytes.getvalue()
+        file_ext = '.gif'
 
         response = type('obj', (object,), {
             'status_code': 200,
             'content': response_content,
-            'headers': {'content-type': 'image/png'}
+            'headers': {'content-type': 'image/gif'}
         })()
 
         if response.status_code == 200:

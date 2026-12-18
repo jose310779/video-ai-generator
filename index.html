@@ -125,7 +125,7 @@
               const imagePlayer = document.getElementById('imagePlayer');
 
               // Detectar si es imagen o video
-              const isImage = statusData.video_url.includes('.png') || statusData.video_url.includes('.jpg');
+              const isImage = statusData.video_url.includes('.png') || statusData.video_url.includes('.jpg') || statusData.video_url.includes('.gif');
 
               if (isImage) {
                 imagePlayer.src = currentVideoUrl;
